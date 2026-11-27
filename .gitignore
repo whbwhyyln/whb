@@ -1,0 +1,31 @@
+# Build outputs
+build/
+out/
+stage/
+_verify*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+build.ninja
+rules.ninja
+
+# Object and binary outputs
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.app/
+
+# Generated test artifacts
+*.tar.gz
+*.sha256
+
+# Editor / OS
+.DS_Store
+*.swp
+*~

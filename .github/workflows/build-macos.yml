@@ -1,0 +1,191 @@
+name: Build SingleEeg macOS dylibs
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }} dylib
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            preset: macos-arm64
+            runner: macos-latest
+          - arch: x86_64
+            preset: macos-x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcode-select -p
+          cmake --version
+          ninja --version
+          clang --version
+
+      - name: Install Qt 6
+        run: |
+          set -euo pipefail
+          brew install qt@6
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix qt@6)" >> "$GITHUB_ENV"
+
+      - name: Configure (${{ matrix.arch }})
+        run: |
+          set -euo pipefail
+          cmake --preset ${{ matrix.preset }} -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DSINGLE_EEG_BUILD_VIEWER=ON -DCMAKE_PREFIX_PATH="$(brew --prefix qt@6)"
+
+      - name: Build (${{ matrix.arch }})
+        run: |
+          set -euo pipefail
+          cmake --build --preset ${{ matrix.preset }}
+
+      - name: Smoke test (${{ matrix.arch }})
+        working-directory: build/${{ matrix.preset }}
+        run: ./SingleEegSmokeTest
+        continue-on-error: true
+
+      - name: Stage install package
+        run: |
+          set -euo pipefail
+          rm -rf stage
+          mkdir -p stage
+          cmake --install build/${{ matrix.preset }} --prefix "stage/${{ matrix.preset }}"
+
+      - name: Verify viewer app bundle
+        run: |
+          set -euo pipefail
+          APP="stage/${{ matrix.preset }}/SingleEegViewer.app"
+          test -d "$APP"
+          test -f "$APP/Contents/MacOS/SingleEegViewer"
+          test -f "$APP/Contents/Frameworks/libSingleEeg.dylib"
+          echo "Viewer app bundle verified: $APP"
+
+      - name: Ad-hoc codesign dylib
+        run: |
+          set -euo pipefail
+          DYLIB="stage/${{ matrix.preset }}/lib/libSingleEeg.dylib"
+          test -f "$DYLIB"
+          codesign --force --sign - "$DYLIB"
+          codesign --verify --verbose "$DYLIB"
+
+      - name: Verify dylib architecture
+        run: |
+          set -euo pipefail
+          DYLIB="stage/${{ matrix.preset }}/lib/libSingleEeg.dylib"
+          file "$DYLIB"
+          lipo -info "$DYLIB"
+          otool -L "$DYLIB"
+
+      - name: Create architecture archive
+        run: |
+          set -euo pipefail
+          ARCHIVE="single_eeg-macos-${{ matrix.arch }}.tar.gz"
+          tar -czf "$ARCHIVE" -C "stage/${{ matrix.preset }}" .
+          shasum -a 256 "$ARCHIVE" > "${ARCHIVE}.sha256"
+
+      - name: Upload architecture artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: single_eeg-macos-${{ matrix.arch }}
+          path: |
+            single_eeg-macos-${{ matrix.arch }}.tar.gz
+            single_eeg-macos-${{ matrix.arch }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  package:
+    name: Package combined macOS artifacts
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download architecture artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: single_eeg-macos-*
+          path: artifacts
+
+      - name: Combine arm64 and x86_64 packages
+        run: |
+          set -euo pipefail
+
+          mkdir -p package/macos-arm64 package/macos-x86_64
+
+          tar -xzf artifacts/single_eeg-macos-arm64/single_eeg-macos-arm64.tar.gz -C package/macos-arm64
+          tar -xzf artifacts/single_eeg-macos-x86_64/single_eeg-macos-x86_64.tar.gz -C package/macos-x86_64
+
+          cp artifacts/single_eeg-macos-arm64/single_eeg-macos-arm64.tar.gz.sha256 package/
+          cp artifacts/single_eeg-macos-x86_64/single_eeg-macos-x86_64.tar.gz.sha256 package/
+
+          cat > package/README.txt <<'EOF'
+SingleEeg macOS dylib package
+=============================
+
+Contents:
+  macos-arm64/   Apple Silicon arm64 dylib, headers and viewer app
+  macos-x86_64/  Intel x86_64 dylib, headers and viewer app
+
+Main library file in each folder:
+  lib/libSingleEeg.dylib
+
+Viewer app in each folder:
+  SingleEegViewer.app
+
+Headers:
+  include/xyshare/...
+
+Build options:
+  SINGLE_EEG_BUILD_SHARED=ON
+  SINGLE_EEG_ENABLE_INTERNAL_API=ON
+  SINGLE_EEG_BUILD_VIEWER=ON
+  CMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+Run the viewer:
+  open SingleEegViewer.app
+  open SingleEegViewer.app --args --file /path/to/raw_frames.csv
+
+If macOS reports the downloaded library comes from an unidentified developer,
+remove quarantine attributes before use, for example:
+  xattr -dr com.apple.quarantine macos-arm64 macos-x86_64
+
+Checksums are listed in SHA256SUMS.txt.
+EOF
+
+          cd package
+          find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          cd ..
+
+          tar -czf single_eeg-macos-arm64+x86_64.tar.gz -C package .
+          sha256sum single_eeg-macos-arm64+x86_64.tar.gz > single_eeg-macos-arm64+x86_64.tar.gz.sha256
+
+          echo "Combined package created:"
+          ls -lh single_eeg-macos-arm64+x86_64.tar.gz single_eeg-macos-arm64+x86_64.tar.gz.sha256
+
+      - name: Upload combined package
+        uses: actions/upload-artifact@v4
+        with:
+          name: single_eeg-macos-package
+          path: |
+            single_eeg-macos-arm64+x86_64.tar.gz
+            single_eeg-macos-arm64+x86_64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,94 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "macos-arm64",
+      "displayName": "macOS arm64 · dylib",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/macos-arm64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/macos-arm64",
+        "SINGLE_EEG_BUILD_SHARED": "ON",
+        "SINGLE_EEG_ENABLE_INTERNAL_API": "ON",
+        "SINGLE_EEG_BUILD_EXAMPLE": "ON"
+      }
+    },
+    {
+      "name": "macos-x86_64",
+      "displayName": "macOS x86_64 · dylib",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/macos-x86_64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "x86_64",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/macos-x86_64",
+        "SINGLE_EEG_BUILD_SHARED": "ON",
+        "SINGLE_EEG_ENABLE_INTERNAL_API": "ON",
+        "SINGLE_EEG_BUILD_EXAMPLE": "ON"
+      }
+    },
+    {
+      "name": "macos-universal",
+      "displayName": "macOS universal · arm64 + x86_64 dylib",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/macos-universal",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/macos-universal",
+        "SINGLE_EEG_BUILD_SHARED": "ON",
+        "SINGLE_EEG_ENABLE_INTERNAL_API": "ON",
+        "SINGLE_EEG_BUILD_EXAMPLE": "ON"
+      }
+    },
+    {
+      "name": "ios-arm64-static",
+      "displayName": "iOS arm64 · static library",
+      "generator": "Xcode",
+      "binaryDir": "${sourceDir}/build/ios-arm64",
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_SYSROOT": "iphoneos",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/ios-arm64",
+        "SINGLE_EEG_BUILD_SHARED": "OFF",
+        "SINGLE_EEG_ENABLE_INTERNAL_API": "ON",
+        "SINGLE_EEG_BUILD_EXAMPLE": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "macos-arm64",
+      "configurePreset": "macos-arm64",
+      "configuration": "Release",
+      "jobs": 4
+    },
+    {
+      "name": "macos-x86_64",
+      "configurePreset": "macos-x86_64",
+      "configuration": "Release",
+      "jobs": 4
+    },
+    {
+      "name": "macos-universal",
+      "configurePreset": "macos-universal",
+      "configuration": "Release",
+      "jobs": 4
+    },
+    {
+      "name": "ios-arm64-static",
+      "configurePreset": "ios-arm64-static",
+      "configuration": "Release",
+      "jobs": 4
+    }
+  ]
+}
