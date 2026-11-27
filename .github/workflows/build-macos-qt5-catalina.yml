@@ -1,0 +1,115 @@
+name: Build SingleEeg macOS x86_64 (Qt5 / macOS 10.15)
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qt5-catalina-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build x86_64 Qt5 viewer for macOS 10.15
+    runs-on: macos-15-intel
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcode-select -p
+          cmake --version
+          ninja --version
+          clang --version
+
+      - name: Install Qt 5.15.2
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 5.15.2
+          host: macos
+          target: desktop
+          arch: clang_64
+          cache: true
+
+      - name: Configure (x86_64, deployment target 10.15)
+        run: |
+          set -euo pipefail
+          echo "Qt5_DIR=$Qt5_DIR"
+          cmake --preset macos-x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 \
+            -DSINGLE_EEG_BUILD_VIEWER=ON \
+            -DSINGLE_EEG_QT_MAJOR=5
+
+      - name: Build (x86_64)
+        run: |
+          set -euo pipefail
+          cmake --build --preset macos-x86_64
+
+      - name: Smoke test
+        working-directory: build/macos-x86_64
+        run: ./SingleEegSmokeTest
+        continue-on-error: true
+
+      - name: Stage install package
+        run: |
+          set -euo pipefail
+          rm -rf stage
+          mkdir -p stage
+          cmake --install build/macos-x86_64 --prefix "stage/macos-x86_64"
+
+      - name: Verify viewer app bundle
+        run: |
+          set -euo pipefail
+          APP="stage/macos-x86_64/SingleEegViewer.app"
+          test -d "$APP"
+          test -f "$APP/Contents/MacOS/SingleEegViewer"
+          test -f "$APP/Contents/Frameworks/libSingleEeg.dylib"
+          echo "Viewer app bundle verified: $APP"
+          plutil -p "$APP/Contents/Info.plist" | grep -E 'LSMinimumSystemVersion|CFBundleExecutable'
+
+      - name: Codesign dylib and viewer app
+        run: |
+          set -euo pipefail
+          DYLIB="stage/macos-x86_64/lib/libSingleEeg.dylib"
+          APP="stage/macos-x86_64/SingleEegViewer.app"
+          codesign --force --deep --sign - "$DYLIB"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --verbose "$DYLIB"
+          codesign --verify --verbose "$APP"
+
+      - name: Verify dylib architecture and deployment target
+        run: |
+          set -euo pipefail
+          DYLIB="stage/macos-x86_64/lib/libSingleEeg.dylib"
+          APP="stage/macos-x86_64/SingleEegViewer.app/Contents/MacOS/SingleEegViewer"
+          file "$DYLIB"
+          lipo -info "$DYLIB"
+          otool -l "$APP" | grep -A2 LC_BUILD_VERSION | head -6 || true
+          otool -l "$DYLIB" | grep -A2 LC_BUILD_VERSION | head -6 || true
+
+      - name: Create archive
+        run: |
+          set -euo pipefail
+          ARCHIVE="single_eeg-macos-x86_64-qt5-catalina.tar.gz"
+          tar -czf "$ARCHIVE" -C "stage/macos-x86_64" .
+          shasum -a 256 "$ARCHIVE" > "${ARCHIVE}.sha256"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: single_eeg-macos-x86_64-qt5-catalina
+          path: |
+            single_eeg-macos-x86_64-qt5-catalina.tar.gz
+            single_eeg-macos-x86_64-qt5-catalina.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30

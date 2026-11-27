@@ -12,7 +12,8 @@ find_package(Threads REQUIRED)
 option(SINGLE_EEG_BUILD_SHARED "Build SingleEeg as a shared library" ON)
 option(SINGLE_EEG_ENABLE_INTERNAL_API "Enable advanced/internal Single EEG APIs" ON)
 option(SINGLE_EEG_BUILD_EXAMPLE "Build a small Single EEG smoke test" OFF)
-option(SINGLE_EEG_BUILD_VIEWER "Build the Qt Widgets viewer app (macOS, requires Qt6)" OFF)
+option(SINGLE_EEG_BUILD_VIEWER "Build the Qt Widgets viewer app (macOS, requires Qt5 or Qt6)" OFF)
+set(SINGLE_EEG_QT_MAJOR "" CACHE STRING "Qt major version for the viewer: 5 or 6 (empty = auto detect)")
 
 if(SINGLE_EEG_BUILD_SHARED)
     set(SINGLE_EEG_LIB_TYPE SHARED)
@@ -119,7 +120,16 @@ if(SINGLE_EEG_BUILD_EXAMPLE)
 endif()
 
 if(SINGLE_EEG_BUILD_VIEWER AND APPLE)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+    if(SINGLE_EEG_QT_MAJOR STREQUAL "5")
+        find_package(Qt5 5.12 REQUIRED COMPONENTS Widgets)
+        set(SINGLE_EEG_QT_NAMESPACE Qt5)
+    elseif(SINGLE_EEG_QT_MAJOR STREQUAL "6")
+        find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
+        set(SINGLE_EEG_QT_NAMESPACE Qt6)
+    else()
+        find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
+        set(SINGLE_EEG_QT_NAMESPACE Qt${QT_VERSION_MAJOR})
+    endif()
     set(CMAKE_AUTOMOC ON)
 
     add_executable(SingleEegViewer MACOSX_BUNDLE
@@ -139,7 +149,7 @@ if(SINGLE_EEG_BUILD_VIEWER AND APPLE)
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/viewer
     )
-    target_link_libraries(SingleEegViewer PRIVATE Qt6::Widgets)
+    target_link_libraries(SingleEegViewer PRIVATE ${SINGLE_EEG_QT_NAMESPACE}::Widgets)
     add_dependencies(SingleEegViewer SingleEeg)
 
     set_target_properties(SingleEegViewer PROPERTIES
@@ -155,7 +165,7 @@ if(SINGLE_EEG_BUILD_VIEWER AND APPLE)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SingleEeg>" "$<TARGET_FILE_DIR:SingleEegViewer>/../Frameworks/libSingleEeg.dylib"
     )
 
-    get_target_property(SINGLE_EEG_QMAKE Qt6::qmake IMPORTED_LOCATION)
+    get_target_property(SINGLE_EEG_QMAKE ${SINGLE_EEG_QT_NAMESPACE}::qmake IMPORTED_LOCATION)
     get_filename_component(SINGLE_EEG_QT_BIN_DIR "${SINGLE_EEG_QMAKE}" DIRECTORY)
     find_program(SINGLE_EEG_MACDEPLOYQT macdeployqt HINTS "${SINGLE_EEG_QT_BIN_DIR}")
     if(SINGLE_EEG_MACDEPLOYQT)
