@@ -136,39 +136,39 @@ jobs:
           cp artifacts/single_eeg-macos-arm64/single_eeg-macos-arm64.tar.gz.sha256 package/
           cp artifacts/single_eeg-macos-x86_64/single_eeg-macos-x86_64.tar.gz.sha256 package/
 
-          cat > package/README.txt <<'EOF'
-SingleEeg macOS dylib package
-=============================
-
-Contents:
-  macos-arm64/   Apple Silicon arm64 dylib, headers and viewer app
-  macos-x86_64/  Intel x86_64 dylib, headers and viewer app
-
-Main library file in each folder:
-  lib/libSingleEeg.dylib
-
-Viewer app in each folder:
-  SingleEegViewer.app
-
-Headers:
-  include/xyshare/...
-
-Build options:
-  SINGLE_EEG_BUILD_SHARED=ON
-  SINGLE_EEG_ENABLE_INTERNAL_API=ON
-  SINGLE_EEG_BUILD_VIEWER=ON
-  CMAKE_OSX_DEPLOYMENT_TARGET=11.0
-
-Run the viewer:
-  open SingleEegViewer.app
-  open SingleEegViewer.app --args --file /path/to/raw_frames.csv
-
-If macOS reports the downloaded library comes from an unidentified developer,
-remove quarantine attributes before use, for example:
-  xattr -dr com.apple.quarantine macos-arm64 macos-x86_64
-
-Checksums are listed in SHA256SUMS.txt.
-EOF
+          printf '%s\n' \
+            'SingleEeg macOS dylib package' \
+            '=============================' \
+            '' \
+            'Contents:' \
+            '  macos-arm64/   Apple Silicon arm64 dylib, headers and viewer app' \
+            '  macos-x86_64/  Intel x86_64 dylib, headers and viewer app' \
+            '' \
+            'Main library file in each folder:' \
+            '  lib/libSingleEeg.dylib' \
+            '' \
+            'Viewer app in each folder:' \
+            '  SingleEegViewer.app' \
+            '' \
+            'Headers:' \
+            '  include/xyshare/...' \
+            '' \
+            'Build options:' \
+            '  SINGLE_EEG_BUILD_SHARED=ON' \
+            '  SINGLE_EEG_ENABLE_INTERNAL_API=ON' \
+            '  SINGLE_EEG_BUILD_VIEWER=ON' \
+            '  CMAKE_OSX_DEPLOYMENT_TARGET=11.0' \
+            '' \
+            'Run the viewer:' \
+            '  open SingleEegViewer.app' \
+            '  open SingleEegViewer.app --args --file /path/to/raw_frames.csv' \
+            '' \
+            'If macOS reports the downloaded library comes from an unidentified developer,' \
+            'remove quarantine attributes before use, for example:' \
+            '  xattr -dr com.apple.quarantine macos-arm64 macos-x86_64' \
+            '' \
+            'Checksums are listed in SHA256SUMS.txt.' \
+            > package/README.txt
 
           cd package
           find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt

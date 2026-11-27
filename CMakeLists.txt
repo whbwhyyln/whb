@@ -153,7 +153,6 @@ if(SINGLE_EEG_BUILD_VIEWER AND APPLE)
     add_custom_command(TARGET SingleEegViewer POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:SingleEegViewer>/../Frameworks"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SingleEeg>" "$<TARGET_FILE_DIR:SingleEegViewer>/../Frameworks/libSingleEeg.dylib"
-        COMMAND install_name_tool -change "@rpath/libSingleEeg.dylib" "@executable_path/../Frameworks/libSingleEeg.dylib" "$<TARGET_FILE:SingleEegViewer>"
     )
 
     get_target_property(SINGLE_EEG_QMAKE Qt6::qmake IMPORTED_LOCATION)
